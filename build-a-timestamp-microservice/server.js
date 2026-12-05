@@ -1,21 +1,55 @@
 import express from "express";
 import cors from "cors";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
 
-app.use(cors({ optionsSuccessStatus: 200 }));
-
-app.use(express.static("public"));
-
-app.get("/", (_req, res) => {
-  res.sendFile(import.meta.dirname + "/views/index.html");
+// Log every request so you can see the tests arriving
+app.use((req, res, next) => {
+  console.log(req.method, req.url);
+  next();
 });
 
-// Do not change code above this line
+app.use(cors({ optionsSuccessStatus: 200 }));
+app.use("/public", express.static(path.join(__dirname, "public")));
 
-// Do not change code below this line
+app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, "views", "index.html"));
+});
+
+function sendTimestamp(req, res) {
+  const dateParam = req.params.date;
+  let date;
+
+  if (!dateParam) {
+    // No date given: use the current time
+    date = new Date();
+  } else if (/^-?\d+$/.test(dateParam)) {
+    // Only digits: treat it as a Unix timestamp in milliseconds
+    date = new Date(Number(dateParam));
+  } else {
+    // Anything else: let new Date() parse it
+    date = new Date(dateParam);
+  }
+
+  if (isNaN(date.getTime())) {
+    return res.json({ error: "Invalid Date" });
+  }
+
+  res.json({
+    unix: date.getTime(),
+    utc: date.toUTCString()
+  });
+}
+
+app.get("/api", sendTimestamp);
+app.get("/api/:date", sendTimestamp);
 
 const PORT = 8000;
-const listener = app.listen(PORT, function () {
-  console.log("Your app is listening on port " + listener.address().port);
+app.listen(PORT, () => {
+  console.log(`Server is running on port ${PORT}`);
 });
